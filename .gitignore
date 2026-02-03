@@ -1,0 +1,108 @@
+# 忽略所有的文件
+*
+
+# 不忽略目录
+!*/
+
+# 指定不忽略文件类型
+!*.editorconfig
+!*.gitattributes
+!*.gitignore
+
+# --- for ros ---
+!*.launch
+!*.action
+!*.msg
+!*.cfg
+!*.srv
+
+# --- for vs ---
+.vs/
+vcpkg/
+vcpkg_installed/
+!*.vcxproj
+!*.sln
+
+# --- for ide ---
+.vscode/
+.claude/
+
+# --- for qt ---
+!*.ui
+!*.qml
+!*.qrc
+!*.png
+!*.ttf
+!*.bmp
+!*.inc
+!*.wav
+!*.idb
+
+# --- for c/c++ ---
+bin/
+out/
+install/
+devel/
+!*.cpp
+!*.hpp
+!*.cc
+!*.h
+!*.c
+!*.cmake
+
+# --- for config ---
+!*.ini
+!*.json
+!*.yaml
+!*.yml
+!*Dockerfile
+
+# --- for shell ---
+!*.sh
+!*.bash
+!*.bat
+!*.ps1
+!*.tpl
+
+# --- for rust ---
+target/
+gen/
+!*.rs
+!*.toml
+!*.lock
+!*.icns
+!*.ico
+!*.png
+
+# --- for js ---
+node_modules/
+build/
+dist/
+!*.html
+!*.vue
+!*.js
+!*.ts
+!*.svg
+!*.ejs
+!*.css
+!*.scss
+!*.woff
+!*.lock
+
+# --- for python ---
+__pycache__/
+dist/
+!*.py
+!*.spec
+!*.wxs
+!*.proto
+
+# --- for document ---
+!*.md
+!*.txt
+!*.pdf
+!*.doc
+!*.docx
+!*.xls
+!*.xlsx
+!*.log
