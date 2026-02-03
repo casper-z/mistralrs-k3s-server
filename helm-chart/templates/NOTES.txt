@@ -1,0 +1,76 @@
+===========================================================================
+  🚀 {{ .Chart.Name }} 部署成功!
+===========================================================================
+
+环境: {{ .Values.global.environment }}
+
+---------------------------------------------------------------------------
+📦 业务服务:
+---------------------------------------------------------------------------
+{{- if .Values.bg01.enabled }}
+✅ bg01: {{ .Release.Name }}-bg01:{{ .Values.bg01.service.port }}
+{{- end }}
+{{- if .Values.bg02.enabled }}
+✅ bg02: {{ .Release.Name }}-bg02:{{ .Values.bg02.service.port }}
+{{- end }}
+{{- if .Values.bg03.enabled }}
+✅ bg03: {{ .Release.Name }}-bg03:{{ .Values.bg03.service.port }}
+{{- end }}
+
+---------------------------------------------------------------------------
+🗄️ 基础服务:
+---------------------------------------------------------------------------
+{{- if .Values.mongodb.enabled }}
+✅ MongoDB: {{ .Release.Name }}-mongodb:27017
+   Database: {{ index .Values.mongodb.auth.databases 0 }}
+   User: {{ index .Values.mongodb.auth.usernames 0 }}
+{{- end }}
+
+{{- if .Values.redis.enabled }}
+✅ Redis: {{ .Release.Name }}-redis-master:6379
+{{- end }}
+
+{{- if .Values.emqx.enabled }}
+✅ EMQX (MQTT): {{ .Release.Name }}-emqx:1883
+   Dashboard: {{ .Release.Name }}-emqx:18083
+{{- end }}
+
+{{- if .Values.mosquitto.enabled }}
+✅ Mosquitto (MQTT): {{ .Release.Name }}-mosquitto:1883
+   WebSocket: {{ .Release.Name }}-mosquitto:9001
+{{- end }}
+
+---------------------------------------------------------------------------
+🌐 访问方式:
+---------------------------------------------------------------------------
+{{- if .Values.ingress.enabled }}
+通过 Ingress:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+  {{- range .paths }}
+    - {{ .path }} -> {{ .service }}
+  {{- end }}
+{{- end }}
+{{- else }}
+通过 Port Forward:
+  kubectl port-forward svc/{{ .Release.Name }}-bg01 8081:{{ .Values.bg01.service.port }}
+  kubectl port-forward svc/{{ .Release.Name }}-bg02 8082:{{ .Values.bg02.service.port }}
+  kubectl port-forward svc/{{ .Release.Name }}-bg03 8083:{{ .Values.bg03.service.port }}
+{{- end }}
+
+---------------------------------------------------------------------------
+🔧 常用命令:
+---------------------------------------------------------------------------
+# 查看所有 Pod
+kubectl get pods -l "app.kubernetes.io/instance={{ .Release.Name }}"
+
+# 查看某个服务日志
+kubectl logs -l "app.kubernetes.io/component=bg01" -f
+
+# 升级
+helm upgrade {{ .Release.Name }} . -f values.yaml -f values-prod.yaml
+
+# 回滚
+helm rollback {{ .Release.Name }}
+
+===========================================================================

@@ -1,0 +1,35 @@
+{{/*
+=============================================================================
+HPA 自动扩缩容
+=============================================================================
+*/}}
+
+{{- $root := . -}}
+{{- $services := list "bg01" "bg02" "bg03" -}}
+
+{{- range $serviceName := $services }}
+{{- $serviceConfig := index $root.Values $serviceName }}
+{{- if and $serviceConfig.enabled $serviceConfig.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "app.serviceName" (dict "root" $root "service" $serviceName) }}
+  labels:
+    {{- include "app.serviceLabels" (dict "root" $root "service" $serviceName) | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "app.serviceName" (dict "root" $root "service" $serviceName) }}
+  minReplicas: {{ $serviceConfig.autoscaling.minReplicas }}
+  maxReplicas: {{ $serviceConfig.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $serviceConfig.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
+{{- end }}

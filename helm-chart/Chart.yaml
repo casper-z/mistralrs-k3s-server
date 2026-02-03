@@ -1,0 +1,16 @@
+apiVersion: v2
+name: microservices-app
+description: 微服务应用 Helm Chart
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+maintainers:
+  - name: Your Name
+    email: your-email@example.com
+
+# 基础设施说明：
+# - MongoDB: 自定义部署（templates/mongodb.yaml）
+# - Redis: 自定义部署（templates/redis.yaml）
+# - MQTT: 自定义部署（templates/mosquitto.yaml）
+# 不依赖外部 Chart，全部使用阿里云镜像

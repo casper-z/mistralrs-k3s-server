@@ -1,0 +1,54 @@
+   Compiling walkdir v2.5.0
+   Compiling toml_edit v0.22.27
+   Compiling mistralrs-macros v0.7.0
+   Compiling tungstenite v0.26.2
+   Compiling toml v0.8.23
+   Compiling tokio-tungstenite v0.26.2
+   Compiling mistralrs v0.7.0
+   Compiling dumpling-ws-server v0.1.0 (/home/server/repositories/casper2887.dumpling/container/sample001-a4/server-end)
+warning: function `verify_model` is never used
+  --> src/downloader.rs:64:14
+   |
+64 | pub async fn verify_model(model_path: &Path) -> Result<bool> {
+   |              ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `download_file_with_progress` is never used
+  --> src/downloader.rs:84:10
+   |
+84 | async fn download_file_with_progress(url: &str, dest: &Path) -> Result<()> {
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `dumpling-ws-server` (bin "dumpling-ws-server") generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4m 50s
+     Running `target/debug/dumpling-ws-server`
+2026-02-02T05:54:27.299102Z  INFO dumpling_ws_server: Starting Dumpling WebSocket Server...
+2026-02-02T05:54:27.299416Z  INFO dumpling_ws_server::config: Created default config at: "/home/server/repositories/casper2887.dumpling/container/sample001-a4/server-end/config.toml"
+2026-02-02T05:54:27.299443Z  INFO dumpling_ws_server::config: Model path: "/home/server/repositories/casper2887.dumpling/container/sample002-a1/models/Qwen2.5-14B-Instruct-GGUF"
+2026-02-02T05:54:27.299454Z  INFO dumpling_ws_server::config: GGUF files: ["qwen2.5-14b-instruct-q4_k_m-00001-of-00003.gguf", "qwen2.5-14b-instruct-q4_k_m-00002-of-00003.gguf", "qwen2.5-14b-instruct-q4_k_m-00003-of-00003.gguf"]
+2026-02-02T05:54:27.299473Z  INFO dumpling_ws_server: Configuration loaded: Config {
+    bind_addr: "127.0.0.1",
+    port: 8765,
+    modelscope_model_id: "qwen/Qwen2.5-14B-Instruct-GGUF",
+    model_path: "/home/server/repositories/casper2887.dumpling/container/sample002-a1/models/Qwen2.5-14B-Instruct-GGUF",
+    gguf_files: [
+        "qwen2.5-14b-instruct-q4_k_m-00001-of-00003.gguf",
+        "qwen2.5-14b-instruct-q4_k_m-00002-of-00003.gguf",
+        "qwen2.5-14b-instruct-q4_k_m-00003-of-00003.gguf",
+    ],
+    max_connections: 10,
+    temperature: 0.7,
+    max_tokens: 2048,
+    top_p: 0.9,
+    isq_type: "Q4_0",
+}
+2026-02-02T05:54:27.299513Z  INFO dumpling_ws_server: Loading LLM model from: "/home/server/repositories/casper2887.dumpling/container/sample002-a1/models/Qwen2.5-14B-Instruct-GGUF"
+2026-02-02T05:54:27.299534Z  INFO dumpling_ws_server::model: Initializing LLM model (GGUF format)...
+2026-02-02T05:54:27.299552Z  INFO dumpling_ws_server::model: Loading GGUF model from: /home/server/repositories/casper2887.dumpling/container/sample002-a1/models/Qwen2.5-14B-Instruct-GGUF
+2026-02-02T05:54:27.299562Z  INFO dumpling_ws_server::model: GGUF files: ["qwen2.5-14b-instruct-q4_k_m-00001-of-00003.gguf", "qwen2.5-14b-instruct-q4_k_m-00002-of-00003.gguf", "qwen2.5-14b-instruct-q4_k_m-00003-of-00003.gguf"]
+2026-02-02T05:54:28.321644Z  INFO mistralrs_core::utils::tokens: Could not load token at "/home/server/.cache/huggingface/token", using no HF token.
+
+thread 'main' (2116) panicked at /home/server/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mistralrs-core-0.7.0/src/pipeline/gguf.rs:277:58:
+Specified chat template file must end with .json or .jinja
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

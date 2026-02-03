@@ -1,0 +1,141 @@
+{{/*
+=============================================================================
+通用业务服务 Deployment 模板
+遍历 bg01, bg02, bg03 生成对应的 Deployment
+=============================================================================
+*/}}
+
+{{- $root := . -}}
+{{- $services := list "bg01" "bg02" "bg03" -}}
+
+{{- range $serviceName := $services }}
+{{- $serviceConfig := index $root.Values $serviceName }}
+{{- if $serviceConfig.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "app.serviceName" (dict "root" $root "service" $serviceName) }}
+  labels:
+    {{- include "app.serviceLabels" (dict "root" $root "service" $serviceName) | nindent 4 }}
+spec:
+  {{- if not $serviceConfig.autoscaling.enabled }}
+  replicas: {{ $serviceConfig.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "app.serviceSelectorLabels" (dict "root" $root "service" $serviceName) | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $root | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secrets.yaml") $root | sha256sum }}
+      labels:
+        {{- include "app.serviceSelectorLabels" (dict "root" $root "service" $serviceName) | nindent 8 }}
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "app.serviceAccountName" $root }}
+      containers:
+        - name: {{ $serviceName }}
+          image: "{{ $serviceConfig.image.repository }}:{{ $serviceConfig.image.tag }}"
+          imagePullPolicy: {{ $serviceConfig.image.pullPolicy | default $root.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $serviceConfig.service.port }}
+              protocol: TCP
+          {{- if $serviceConfig.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ $serviceConfig.livenessProbe.path }}
+              port: http
+            initialDelaySeconds: {{ $serviceConfig.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ $serviceConfig.livenessProbe.periodSeconds }}
+          {{- end }}
+          {{- if $serviceConfig.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ $serviceConfig.readinessProbe.path }}
+              port: http
+            initialDelaySeconds: {{ $serviceConfig.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ $serviceConfig.readinessProbe.periodSeconds }}
+          {{- end }}
+          env:
+            # 服务特定环境变量
+            {{- range $key, $value := $serviceConfig.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            # 数据库连接
+            {{- if $root.Values.mongodb.enabled }}
+            - name: MONGO_HOST
+              value: {{ include "app.mongoHost" $root | quote }}
+            - name: MONGO_PORT
+              value: "27017"
+            - name: MONGO_DATABASE
+              value: {{ index $root.Values.mongodb.auth.databases 0 | quote }}
+            - name: MONGO_USER
+              value: {{ index $root.Values.mongodb.auth.usernames 0 | quote }}
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $root.Release.Name }}-mongodb
+                  key: mongodb-passwords
+            - name: MONGO_URI
+              value: {{ include "app.mongoUri" $root | quote }}
+            {{- end }}
+            # Redis 连接
+            {{- if $root.Values.redis.enabled }}
+            - name: REDIS_HOST
+              value: {{ include "app.redisHost" $root | quote }}
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $root.Release.Name }}-redis
+                  key: redis-password
+            {{- end }}
+            # MQTT 连接
+            {{- if or $root.Values.emqx.enabled $root.Values.mosquitto.enabled }}
+            - name: MQTT_HOST
+              value: {{ include "app.mqttHost" $root | quote }}
+            - name: MQTT_PORT
+              value: "1883"
+            {{- end }}
+            # 通用配置
+            {{- if $root.Values.configMap.enabled }}
+            {{- range $key, $value := $root.Values.configMap.data }}
+            - name: {{ $key }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "app.fullname" $root }}-config
+                  key: {{ $key }}
+            {{- end }}
+            {{- end }}
+            # Secrets
+            {{- if $root.Values.secrets.enabled }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "app.fullname" $root }}-secrets
+                  key: JWT_SECRET
+            {{- end }}
+          resources:
+            {{- toYaml $serviceConfig.resources | nindent 12 }}
+      {{- with $serviceConfig.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $serviceConfig.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $serviceConfig.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}

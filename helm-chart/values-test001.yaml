@@ -1,0 +1,57 @@
+global:
+  environment: test
+  imagePullPolicy: IfNotPresent
+
+mongodb:
+  enabled: true
+  architecture: standalone
+  image:
+    registry: docker.m.daocloud.io   
+    repository: mongo                 
+    tag: "4.4"                        
+    pullPolicy: IfNotPresent
+  auth:
+    rootUser: admin
+    rootPassword: "admin"
+    usernames:
+      - user001
+    passwords:
+      - "user001"
+    databases:
+      - appdb
+  persistence:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redis:
+  enabled: false
+
+emqx:
+  enabled: false
+
+mosquitto:
+  enabled: false
+
+svc01:
+  enabled: false    
+
+svc02:
+  enabled: false
+
+ingress:
+  enabled: false
+
+configMap:
+  enabled: false
+
+secrets:
+  enabled: false
+
+serviceAccount:
+  create: true

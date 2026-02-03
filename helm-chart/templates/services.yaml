@@ -1,0 +1,30 @@
+{{/*
+=============================================================================
+通用业务服务 Service 模板
+=============================================================================
+*/}}
+
+{{- $root := . -}}
+{{- $services := list "bg01" "bg02" "bg03" -}}
+
+{{- range $serviceName := $services }}
+{{- $serviceConfig := index $root.Values $serviceName }}
+{{- if $serviceConfig.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "app.serviceName" (dict "root" $root "service" $serviceName) }}
+  labels:
+    {{- include "app.serviceLabels" (dict "root" $root "service" $serviceName) | nindent 4 }}
+spec:
+  type: {{ $serviceConfig.service.type | default "ClusterIP" }}
+  ports:
+    - port: {{ $serviceConfig.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "app.serviceSelectorLabels" (dict "root" $root "service" $serviceName) | nindent 4 }}
+{{- end }}
+{{- end }}

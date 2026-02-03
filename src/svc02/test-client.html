@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dumpling WebSocket Test Client</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #eee;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+        .status {
+            text-align: center;
+            padding: 8px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .status.disconnected { background: #e74c3c33; color: #e74c3c; }
+        .status.connected { background: #2ecc7133; color: #2ecc71; }
+        .status.connecting { background: #f39c1233; color: #f39c12; }
+        #messages {
+            height: 400px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .message {
+            margin-bottom: 12px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        .message.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin-left: auto;
+        }
+        .message.assistant {
+            background: rgba(255,255,255,0.1);
+            margin-right: auto;
+        }
+        .message.system {
+            background: rgba(255,255,255,0.05);
+            text-align: center;
+            max-width: 100%;
+            font-size: 12px;
+            color: #888;
+        }
+        .message.error {
+            background: #e74c3c33;
+            border-left: 3px solid #e74c3c;
+        }
+        .input-area {
+            display: flex;
+            gap: 12px;
+        }
+        #messageInput {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            border: 1px solid transparent;
+            transition: all 0.3s;
+        }
+        #messageInput:focus {
+            border-color: #667eea;
+            background: rgba(255,255,255,0.15);
+        }
+        button {
+            padding: 16px 32px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        #sendBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+        #sendBtn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102,126,234,0.3);
+        }
+        #sendBtn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #connectBtn {
+            background: #2ecc71;
+            color: #fff;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        #connectBtn.disconnect {
+            background: #e74c3c;
+        }
+        .metrics {
+            display: flex;
+            gap: 20px;
+            margin-top: 16px;
+            font-size: 12px;
+            color: #888;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Dumpling WebSocket Test Client</h1>
+
+        <div id="status" class="status disconnected">未连接</div>
+        <button id="connectBtn">连接服务器</button>
+
+        <div id="messages"></div>
+
+        <div class="input-area">
+            <input type="text" id="messageInput" placeholder="输入消息..." disabled>
+            <button id="sendBtn" disabled>发送</button>
+        </div>
+    </div>
+
+    <script>
+        const WS_URL = 'ws://localhost:8765';
+        let ws = null;
+        let messageHistory = [];
+
+        const statusEl = document.getElementById('status');
+        const messagesEl = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const connectBtn = document.getElementById('connectBtn');
+
+        function setStatus(status, text) {
+            statusEl.className = 'status ' + status;
+            statusEl.textContent = text;
+        }
+
+        function addMessage(type, content, metrics = null) {
+            const msgEl = document.createElement('div');
+            msgEl.className = 'message ' + type;
+            msgEl.textContent = content;
+            messagesEl.appendChild(msgEl);
+
+            if (metrics) {
+                const metricsEl = document.createElement('div');
+                metricsEl.className = 'metrics';
+                metricsEl.textContent = `速度: ${metrics.tok_per_sec?.toFixed(1) || 0} tokens/sec`;
+                msgEl.appendChild(metricsEl);
+            }
+
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function connect() {
+            setStatus('connecting', '连接中...');
+            connectBtn.disabled = true;
+
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                setStatus('connected', '已连接');
+                connectBtn.textContent = '断开连接';
+                connectBtn.className = 'disconnect';
+                connectBtn.disabled = false;
+                messageInput.disabled = false;
+                sendBtn.disabled = false;
+                messageInput.focus();
+                messageHistory = [];
+            };
+
+            ws.onclose = () => {
+                setStatus('disconnected', '未连接');
+                connectBtn.textContent = '连接服务器';
+                connectBtn.className = '';
+                connectBtn.disabled = false;
+                messageInput.disabled = true;
+                sendBtn.disabled = true;
+                ws = null;
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                addMessage('error', '连接错误: ' + error);
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    console.log('Received:', msg);
+
+                    switch (msg.type) {
+                        case 'Status':
+                            addMessage('system', msg.data.message);
+                            break;
+                        case 'ChatComplete':
+                            addMessage('assistant', msg.data.content, { tok_per_sec: msg.data.tok_per_sec });
+                            // Add to history
+                            messageHistory.push({ role: 'assistant', content: msg.data.content });
+                            break;
+                        case 'ChatChunk':
+                            // Streaming not implemented yet
+                            break;
+                        case 'Error':
+                            addMessage('error', '错误: ' + msg.data.error);
+                            break;
+                        case 'Pong':
+                            addMessage('system', 'Pong');
+                            break;
+                    }
+                } catch (e) {
+                    console.error('Failed to parse message:', e);
+                    addMessage('error', '解析消息失败: ' + event.data);
+                }
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+            }
+        }
+
+        function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text || !ws) return;
+
+            const msgId = crypto.randomUUID();
+            const request = {
+                type: 'Chat',
+                data: {
+                    id: msgId,
+                    message: text,
+                    history: messageHistory,
+                    stream: false
+                }
+            };
+
+            ws.send(JSON.stringify(request));
+            addMessage('user', text);
+            messageHistory.push({ role: 'user', content: text });
+            messageInput.value = '';
+        }
+
+        connectBtn.addEventListener('click', () => {
+            if (ws) {
+                disconnect();
+            } else {
+                connect();
+            }
+        });
+
+        sendBtn.addEventListener('click', sendMessage);
+
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Auto connect on load (optional)
+        // connect();
+    </script>
+</body>
+</html>

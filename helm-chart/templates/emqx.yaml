@@ -1,0 +1,114 @@
+{{/*
+=============================================================================
+EMQX MQTT Broker 自定义部署
+=============================================================================
+*/}}
+
+{{- if .Values.emqx.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-emqx
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: emqx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: emqx
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: emqx
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: emqx
+    spec:
+      containers:
+        - name: emqx
+          image: "{{ .Values.emqx.image.registry }}/{{ .Values.emqx.image.repository }}:{{ .Values.emqx.image.tag }}"
+          imagePullPolicy: {{ .Values.emqx.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - name: mqtt
+              containerPort: 1883
+            - name: mqttssl
+              containerPort: 8883
+            - name: ws
+              containerPort: 8083
+            - name: wss
+              containerPort: 8084
+            - name: dashboard
+              containerPort: 18083
+          env:
+            - name: EMQX_NAME
+              value: "emqx"
+            - name: EMQX_CLUSTER__DISCOVERY_STRATEGY
+              value: "static"
+          {{- with .Values.emqx.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /opt/emqx/data
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: 18083
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: 18083
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      volumes:
+        - name: data
+          {{- if .Values.emqx.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-emqx-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-emqx
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: emqx
+spec:
+  type: {{ .Values.emqx.service.type }}
+  ports:
+    - port: {{ .Values.emqx.service.mqttPort }}
+      targetPort: mqtt
+      name: mqtt
+    - port: {{ .Values.emqx.service.wsPort }}
+      targetPort: ws
+      name: ws
+    - port: {{ .Values.emqx.service.dashboardPort }}
+      targetPort: dashboard
+      name: dashboard
+  selector:
+    app.kubernetes.io/name: emqx
+    app.kubernetes.io/instance: {{ .Release.Name }}
+{{- if .Values.emqx.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-emqx-data
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.emqx.persistence.size }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,253 @@
+# =============================================================================
+# 微服务应用配置
+# =============================================================================
+
+global:
+  environment: development
+  imagePullPolicy: IfNotPresent
+  imageRegistry: ""  # 如：registry.cn-hangzhou.aliyuncs.com/yourproject
+  imagePullSecrets: []
+
+# =============================================================================
+# 业务服务配置（bg01, bg02, bg03）
+# =============================================================================
+
+# 通用服务配置模板
+serviceDefaults: &serviceDefaults
+  replicaCount: 2
+  image:
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  livenessProbe:
+    enabled: true
+    path: /health
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readinessProbe:
+    enabled: true
+    path: /ready
+    initialDelaySeconds: 10
+    periodSeconds: 5
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# -----------------------------------------------------------------------------
+# bg01 服务
+# -----------------------------------------------------------------------------
+bg01:
+  enabled: true
+  name: bg01
+  <<: *serviceDefaults
+  replicaCount: 2
+  image:
+    repository: your-registry/bg01
+    tag: "latest"
+  service:
+    port: 8080
+  env:
+    SERVICE_NAME: "bg01"
+    # 添加服务特定的环境变量
+
+# -----------------------------------------------------------------------------
+# bg02 服务
+# -----------------------------------------------------------------------------
+bg02:
+  enabled: true
+  name: bg02
+  <<: *serviceDefaults
+  replicaCount: 2
+  image:
+    repository: your-registry/bg02
+    tag: "latest"
+  service:
+    port: 8080
+  env:
+    SERVICE_NAME: "bg02"
+
+# -----------------------------------------------------------------------------
+# bg03 服务
+# -----------------------------------------------------------------------------
+bg03:
+  enabled: true
+  name: bg03
+  <<: *serviceDefaults
+  replicaCount: 2
+  image:
+    repository: your-registry/bg03
+    tag: "latest"
+  service:
+    port: 8080
+  env:
+    SERVICE_NAME: "bg03"
+
+# =============================================================================
+# Ingress 配置
+# =============================================================================
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: api.example.com
+      paths:
+        - path: /bg01
+          pathType: Prefix
+          service: bg01
+        - path: /bg02
+          pathType: Prefix
+          service: bg02
+        - path: /bg03
+          pathType: Prefix
+          service: bg03
+  tls: []
+
+# =============================================================================
+# MongoDB 配置（使用官方镜像）
+# =============================================================================
+mongodb:
+  enabled: true
+  architecture: standalone  # standalone 或 replicaset
+  
+  # 镜像配置 - 可以使用任意 MongoDB 镜像
+  image:
+    registry: docker.m.daocloud.io
+    repository: mongo
+    tag: "4.4.3"
+    pullPolicy: IfNotPresent
+
+  auth:
+    rootUser: root
+    rootPassword: "mongo-root-pwd"
+    usernames:
+      - app
+    passwords:
+      - "app-password"
+    databases:
+      - appdb
+  
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""  # 留空使用默认存储类
+  
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+# =============================================================================
+# Redis 配置（使用官方镜像）
+# =============================================================================
+redis:
+  enabled: true
+  
+  image:
+    registry: registry.cn-hangzhou.aliyuncs.com
+    repository: library/redis
+    tag: "7.0-alpine"
+    pullPolicy: IfNotPresent
+
+  auth:
+    password: "redis-password"
+
+  persistence:
+    enabled: true
+    size: 2Gi
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+# =============================================================================
+# EMQX (MQTT) 配置（使用官方镜像）
+# =============================================================================
+emqx:
+  enabled: true
+  
+  image:
+    registry: docker.m.daocloud.io  # EMQX 阿里云可能没有，用 DaoCloud
+    repository: emqx/emqx
+    tag: "5.3.0"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    mqttPort: 1883
+    wsPort: 8083
+    dashboardPort: 18083
+
+  persistence:
+    enabled: false
+    size: 1Gi
+
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+
+# 如果不用 EMQX，可以用 Mosquitto（需要自定义部署）
+mosquitto:
+  enabled: false
+  image:
+    repository: eclipse-mosquitto
+    tag: "2.0"
+  service:
+    type: ClusterIP
+    mqttPort: 1883
+    wsPort: 9001
+  persistence:
+    enabled: true
+    size: 1Gi
+
+# =============================================================================
+# 通用配置
+# =============================================================================
+configMap:
+  enabled: true
+  data:
+    LOG_LEVEL: "info"
+    TZ: "Asia/Shanghai"
+
+secrets:
+  enabled: true
+  data:
+    JWT_SECRET: "your-jwt-secret"
+    API_KEY: "your-api-key"
+
+serviceAccount:
+  create: true
+  name: ""
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+networkPolicy:
+  enabled: false
